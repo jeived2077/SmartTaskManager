@@ -1,0 +1,43 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MahApps.Metro.IconPacks" Version="5.1.0" />
+    <PackageReference Include="Syncfusion.SfChart.WPF" Version="30.1.40" />
+    <PackageReference Include="System.Management" Version="9.0.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Langueges\" />
+    <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\CPU\" />
+    <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\GPU\" />
+    <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\RAM\" />
+    <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\STORAGE\" />
+    <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\INTERNET\" />
+    <Folder Include="MVVM\View\NavigationUser\Settings\" />
+    <Folder Include="Themes\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Settings.Designer.cs">
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36310.24
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmartTaskManager", "SmartTaskManager\SmartTaskManager.csproj", "{0CC1793C-03A2-4D8F-BB10-BA62C496CE98}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ConsoleTestManager", "ConsoleTestManager\ConsoleTestManager.csproj", "{0989A9B5-2C6E-4709-A495-512868579DD3}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{0CC1793C-03A2-4D8F-BB10-BA62C496CE98}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0CC1793C-03A2-4D8F-BB10-BA62C496CE98}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0CC1793C-03A2-4D8F-BB10-BA62C496CE98}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0CC1793C-03A2-4D8F-BB10-BA62C496CE98}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0989A9B5-2C6E-4709-A495-512868579DD3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0989A9B5-2C6E-4709-A495-512868579DD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0989A9B5-2C6E-4709-A495-512868579DD3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0989A9B5-2C6E-4709-A495-512868579DD3}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {6F74241D-8F01-4F2B-BCB2-1AA47E33FBA1}
+	EndGlobalSection
+EndGlobal
