@@ -1,5 +1,6 @@
 ﻿using SmartTaskManager.MVVM.Model;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -12,37 +13,21 @@ namespace SmartTaskManager.MVVM.ViewModel
 {
     public class PerfomerGraphicsViewModel : INotifyPropertyChanged
     {
-        private double _freeMemory;
-        private double _totalMemory;
-        private ObservableCollection<MINIMIZE_INFORMATION> _cpuInfo;
-        private ObservableCollection<MINIMIZE_INFORMATION> _gpuInfo;
-        private ObservableCollection<MINIMIZE_INFORMATION> _storageInfo;
-        private ObservableCollection<MINIMIZE_INFORMATION> _ramSizeInfo;
+        // This class is a temporary container for data fetched on the background thread
+        private class SystemInfoSnapshot
+        {
+            public List<MINIMIZE_INFORMATION> CpuInfo { get; set; } = new List<MINIMIZE_INFORMATION>();
+            public List<MINIMIZE_INFORMATION> GpuInfo { get; set; } = new List<MINIMIZE_INFORMATION>();
+            public MINIMIZE_INFORMATION RamInfo { get; set; }
+            public List<MINIMIZE_INFORMATION> StorageInfo { get; set; } = new List<MINIMIZE_INFORMATION>();
+        }
+
+        public ObservableCollection<MINIMIZE_INFORMATION> CpuInfo { get; set; }
+        public ObservableCollection<MINIMIZE_INFORMATION> GpuInfo { get; set; }
+        public ObservableCollection<MINIMIZE_INFORMATION> RamInfo { get; set; }
+        public ObservableCollection<MINIMIZE_INFORMATION> StorageInfo { get; set; }
+
         private readonly DispatcherTimer _timer;
-
-        public ObservableCollection<MINIMIZE_INFORMATION> CpuInfo
-        {
-            get => _cpuInfo;
-            set { _cpuInfo = value; OnPropertyChanged(); }
-        }
-
-        public ObservableCollection<MINIMIZE_INFORMATION> GpuInfo
-        {
-            get => _gpuInfo;
-            set { _gpuInfo = value; OnPropertyChanged(); }
-        }
-
-        public ObservableCollection<MINIMIZE_INFORMATION> RamInfo
-        {
-            get => _ramSizeInfo;
-            set { _ramSizeInfo = value; OnPropertyChanged(); }
-        }
-
-        public ObservableCollection<MINIMIZE_INFORMATION> StorageInfo
-        {
-            get => _storageInfo;
-            set { _storageInfo = value; OnPropertyChanged(); }
-        }
 
         public PerfomerGraphicsViewModel()
         {
@@ -53,182 +38,156 @@ namespace SmartTaskManager.MVVM.ViewModel
 
             _timer = new DispatcherTimer
             {
-                Interval = TimeSpan.FromSeconds(3) 
+                Interval = TimeSpan.FromSeconds(3)
             };
-            _timer.Tick += async (s, e) => await Timer_TickAsync();
+            _timer.Tick += Timer_Tick; // Changed to a standard async void handler
             _timer.Start();
 
-            
-            Task.Run(() => LoadCpuInformationAsync()).GetAwaiter().GetResult();
+            // Load initial data immediately without waiting for the first tick
+            Task.Run(async () => await UpdateSystemInfoAsync());
         }
 
-        private async Task Timer_TickAsync()
+        public void Dispose()
         {
-            await LoadCpuInformationAsync();
+            _timer?.Stop();
         }
 
-        private async Task LoadCpuInformationAsync()
+        private async void Timer_Tick(object sender, EventArgs e)
+        {
+            await UpdateSystemInfoAsync();
+        }
+
+        // The main logic for updating data
+        private async Task UpdateSystemInfoAsync()
         {
             try
             {
-                
-                await Task.Run(async () =>
+                // 1. Fetch all data in the background and wait for it to complete.
+                var snapshot = await Task.Run(() => FetchSystemDataOnBackgroundThread());
+
+                // 2. Now on the UI thread, update the collections safely.
+
+                // Update CPU info
+                if (CpuInfo.Count == 0)
                 {
-                  
-                    if (CpuInfo.Count == 0)
-                    {
-                        var cpuSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT * FROM Win32_Processor");
-                        foreach (ManagementObject queryObj in cpuSearcher.Get())
-                        {
-                            CpuInfo.Add(new MINIMIZE_INFORMATION
-                            {
-                                CPU_NAME = queryObj["Name"]?.ToString(),
-                                CPU_SPEED_ACTIVATED = queryObj["CurrentClockSpeed"]?.ToString() + " MHz"
-                            });
-                        }
-                    }
+                    foreach (var item in snapshot.CpuInfo) CpuInfo.Add(item);
+                }
+                else if (CpuInfo.Count > 0 && snapshot.CpuInfo.Count > 0)
+                {
+                    CpuInfo[0].CPU_SPEED_ACTIVATED = snapshot.CpuInfo[0].CPU_SPEED_ACTIVATED;
+                }
 
-                    if (GpuInfo.Count == 0)
-                    {
-                        var gpuSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT * FROM Win32_VideoController");
-                        foreach (ManagementObject queryObj in gpuSearcher.Get())
-                        {
-                            GpuInfo.Add(new MINIMIZE_INFORMATION
-                            {
-                                GPU_NAME = queryObj["Description"]?.ToString() ?? "Unknown"
-                            });
-                        }
-                    }
+                // Load GPU info only once
+                if (GpuInfo.Count == 0)
+                {
+                    foreach (var item in snapshot.GpuInfo) GpuInfo.Add(item);
+                }
 
-                   
-                    var ramFreeSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT * FROM Win32_ComputerSystem");
-                    foreach (ManagementObject queryObj in ramFreeSearcher.Get())
-                    {
-                        _totalMemory = Convert.ToDouble(queryObj["TotalPhysicalMemory"]) / (1024 * 1024 * 1024);
-                    }
+                // Update RAM info
+                if (RamInfo.Count == 0)
+                {
+                    if (snapshot.RamInfo != null) RamInfo.Add(snapshot.RamInfo);
+                }
+                else
+                {
+                    if (snapshot.RamInfo != null) RamInfo[0].RAM_MEMORY_FREE = snapshot.RamInfo.RAM_MEMORY_FREE;
+                }
 
-                    var ramTotalSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT * FROM Win32_OperatingSystem");
-                    foreach (ManagementObject queryObj in ramTotalSearcher.Get())
-                    {
-                        _freeMemory = Convert.ToDouble(queryObj["FreePhysicalMemory"]) / (1024 * 1024);
-                    }
-
-                   
-                    await Dispatcher.CurrentDispatcher.InvokeAsync(() =>
-                    {
-                        RamInfo.Clear();
-                        RamInfo.Add(new MINIMIZE_INFORMATION
-                        {
-                            RAM_MEMORY_FREE = $"{Math.Round(_totalMemory - _freeMemory, 2)} из {Math.Round(_totalMemory, 2)}"
-                        });
-                    });
-
-                   
-                    var diskSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT * FROM Win32_Volume WHERE DriveLetter IS NOT NULL");
-                    var storageList = new ObservableCollection<MINIMIZE_INFORMATION>();
-                    foreach (ManagementObject queryObj in diskSearcher.Get())
-                    {
-                        var (interfaceType, mediaType) = await Task.Run(() => HDD_INTERFACE_AND_TYPE(queryObj["DeviceId"]?.ToString() ?? ""));
-                        storageList.Add(new MINIMIZE_INFORMATION
-                        {
-                            STORAGE_NAME = queryObj["Label"]?.ToString() ?? "Нет названия",
-                            STORAGE_FreeSpace = queryObj["FreeSpace"] != null ? (Convert.ToDouble(queryObj["FreeSpace"]) / (1024 * 1024 * 1024)).ToString("F2") : "Неизвестно",
-                            STORAGE_CAPACITY = queryObj["Capacity"] != null ? (Convert.ToDouble(queryObj["Capacity"]) / (1024 * 1024 * 1024)).ToString("F2") : "Неизвестно",
-                            STORAGE_TOM = queryObj["Caption"]?.ToString() ?? "Нет названия",
-                            STORAGE_TYPE = mediaType,
-                            STORAGE_INTERFACE = interfaceType
-                        });
-                    }
-
-                    
-                    await Dispatcher.CurrentDispatcher.InvokeAsync(() =>
-                    {
-                        StorageInfo.Clear();
-                        foreach (var item in storageList)
-                        {
-                            StorageInfo.Add(item);
-                        }
-                    });
-                });
+                // Refresh storage info completely
+                StorageInfo.Clear();
+                foreach (var item in snapshot.StorageInfo)
+                {
+                    StorageInfo.Add(item);
+                }
             }
-            catch (ManagementException ex)
+            catch (Exception ex)
             {
-                Debug.WriteLine($"Ошибка WMI: {ex.Message}");
+                Debug.WriteLine($"Error updating system info: {ex.Message}");
             }
         }
 
-        private (string, string) HDD_INTERFACE_AND_TYPE(string HDD_TOM_IDENTIFICATE)
+        // This method runs ENTIRELY on a background thread. It has no access to the UI.
+        private SystemInfoSnapshot FetchSystemDataOnBackgroundThread()
         {
-            string interfaceType = "Неизвестно";
-            string mediaTypeStr = "Неизвестно";
+            var snapshot = new SystemInfoSnapshot();
 
+            // --- Get CPU Info ---
             try
             {
-                if (string.IsNullOrEmpty(HDD_TOM_IDENTIFICATE))
+                var cpuSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT Name, CurrentClockSpeed FROM Win32_Processor");
+                foreach (var queryObj in cpuSearcher.Get())
                 {
-                    Debug.WriteLine("DeviceId пустой или null");
-                    return (interfaceType, mediaTypeStr);
-                }
-
-                string query = $"SELECT * FROM MSFT_PhysicalDisk";
-                var searcherPhysical = new ManagementObjectSearcher("root\\Microsoft\\Windows\\Storage", query);
-
-                foreach (ManagementObject disk in searcherPhysical.Get())
-                {
-                    ushort mediaType = Convert.ToUInt16(disk["MediaType"] ?? 0);
-                    ushort busType = Convert.ToUInt16(disk["BusType"] ?? 0);
-
-                    mediaTypeStr = mediaType switch
+                    snapshot.CpuInfo.Add(new MINIMIZE_INFORMATION
                     {
-                        3 => "HDD",
-                        4 => "SSD",
-                        5 => "SCM",
-                        _ => "Неизвестно"
-                    };
-
-                    interfaceType = busType switch
-                    {
-                        1 => "SCSI",
-                        3 => "SATA",
-                        11 => "NVMe",
-                        7 => "USB",
-                        17 => "SAS",
-                        _ => $"Неизвестно (BusType: {busType})"
-                    };
+                        CPU_NAME = queryObj["Name"]?.ToString(),
+                        CPU_SPEED_ACTIVATED = queryObj["CurrentClockSpeed"]?.ToString() + " МГц"
+                    });
                 }
             }
-            catch (ManagementException ex)
+            catch (Exception ex) { Debug.WriteLine($"CPU WMI Error: {ex.Message}"); }
+
+
+            // --- Get GPU Info ---
+            try
             {
-                Debug.WriteLine($"Ошибка WMI в HDD_INTERFACE_AND_TYPE: {ex.Message}");
-                try
+                var gpuSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT Description FROM Win32_VideoController");
+                foreach (var queryObj in gpuSearcher.Get())
                 {
-                    var diskSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT * FROM Win32_DiskDrive");
-                    foreach (ManagementObject disk in diskSearcher.Get())
+                    snapshot.GpuInfo.Add(new MINIMIZE_INFORMATION
                     {
-                        string interfaceStr = disk["InterfaceType"]?.ToString() ?? "Неизвестно";
-                        string mediaStr = disk["MediaType"]?.ToString() ?? "Неизвестно";
-
-                        mediaTypeStr = mediaStr.Contains("SSD") ? "SSD" : mediaStr.Contains("HDD") || mediaStr.Contains("Fixed hard disk") ? "HDD" : "Неизвестно";
-                        interfaceType = interfaceStr switch
-                        {
-                            "SCSI" => "SCSI",
-                            "IDE" => "SATA",
-                            "USB" => "USB",
-                            _ => "Неизвестно"
-                        };
-                    }
-                }
-                catch (Exception ex2)
-                {
-                    Debug.WriteLine($"Ошибка в альтернативном методе Win32_DiskDrive: {ex2.Message}");
+                        GPU_NAME = queryObj["Description"]?.ToString() ?? "Unknown"
+                    });
                 }
             }
+            catch (Exception ex) { Debug.WriteLine($"GPU WMI Error: {ex.Message}"); }
 
-            return (interfaceType, mediaTypeStr);
+
+            // --- Get RAM Info (More Efficiently) ---
+            try
+            {
+                var osSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT TotalVisibleMemorySize, FreePhysicalMemory FROM Win32_OperatingSystem");
+                foreach (var queryObj in osSearcher.Get())
+                {
+                    // Values are in Kilobytes. Convert to Gigabytes for display.
+                    var totalMemoryGB = Convert.ToDouble(queryObj["TotalVisibleMemorySize"]) / (1024.0 * 1024.0);
+                    var freeMemoryGB = Convert.ToDouble(queryObj["FreePhysicalMemory"]) / (1024.0 * 1024.0);
+                    var usedMemoryGB = totalMemoryGB - freeMemoryGB;
+
+                    snapshot.RamInfo = new MINIMIZE_INFORMATION
+                    {
+                        RAM_MEMORY_FREE = $"{usedMemoryGB:F2} ГБ из {totalMemoryGB:F2} ГБ"
+                    };
+                    break; // Only one OS object exists
+                }
+            }
+            catch (Exception ex) { Debug.WriteLine($"RAM WMI Error: {ex.Message}"); }
+
+
+            // --- Get Storage Info (Corrected & Simplified) ---
+            try
+            {
+                // DriveType 3 = Local Fixed Disk. This is more reliable.
+                var diskSearcher = new ManagementObjectSearcher("root\\CIMV2", "SELECT * FROM Win32_LogicalDisk WHERE DriveType=3");
+                foreach (var queryObj in diskSearcher.Get())
+                {
+                    snapshot.StorageInfo.Add(new MINIMIZE_INFORMATION
+                    {
+                        STORAGE_TOM = queryObj["Caption"]?.ToString(), // "C:"
+                        STORAGE_NAME = queryObj["VolumeName"]?.ToString() ?? "Без имени",
+                        STORAGE_FreeSpace = (Convert.ToDouble(queryObj["FreeSpace"]) / (1024 * 1024 * 1024)).ToString("F2") + " ГБ",
+                        STORAGE_CAPACITY = (Convert.ToDouble(queryObj["Size"]) / (1024 * 1024 * 1024)).ToString("F2") + " ГБ",
+                        STORAGE_TYPE = "Неизвестно",      // Your original method was flawed; this is a safe default.
+                        STORAGE_INTERFACE = "Неизвестно" // This is also hard to get reliably and is safer to omit for now.
+                    });
+                }
+            }
+            catch (Exception ex) { Debug.WriteLine($"Storage WMI Error: {ex.Message}"); }
+
+            return snapshot;
         }
+
 
         public event PropertyChangedEventHandler PropertyChanged;
-
         protected void OnPropertyChanged([CallerMemberName] string prop = "")
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(prop));

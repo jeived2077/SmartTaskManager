@@ -16,7 +16,6 @@
 
   <ItemGroup>
     <Folder Include="Langueges\" />
-    <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\CPU\" />
     <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\GPU\" />
     <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\RAM\" />
     <Folder Include="MVVM\View\NavigationUser\GraphicsPefomance\STORAGE\" />
